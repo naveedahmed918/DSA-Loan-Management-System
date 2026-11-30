@@ -1,7 +1,7 @@
 {
  "actions": [],
  "allow_rename": 0,
- "creation": "2026-11-27 07:51:51.675994",
+ "creation": "2026-11-30 06:20:05.029603",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -14,6 +14,7 @@
   "due_date",
   "invoice_status",
   "erpnext_sales_invoice",
+  "erpnext_purchase_invoice",
   "section_break_1",
   "taxable_amount",
   "cgst_amount",
@@ -85,6 +86,15 @@
    "options": "Sales Invoice"
   },
   {
+   "fieldname": "erpnext_purchase_invoice",
+   "fieldtype": "Link",
+   "label": "Franchise Purchase Invoice",
+   "options": "Purchase Invoice",
+   "read_only": 1,
+   "depends_on": "erpnext_purchase_invoice",
+   "description": "The franchise's share of this commission (franchise loans only)"
+  },
+  {
    "fieldtype": "Section Break",
    "label": "Amounts",
    "fieldname": "section_break_1"
@@ -142,7 +152,7 @@
    "group": "Money"
   }
  ],
- "modified": "2026-11-27 07:51:51.675994",
+ "modified": "2026-11-30 06:20:05.029603",
  "modified_by": "Administrator",
  "module": "DSA Loan Portal",
  "name": "Commission Invoice",

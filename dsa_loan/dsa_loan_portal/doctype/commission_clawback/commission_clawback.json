@@ -1,7 +1,7 @@
 {
  "actions": [],
  "allow_rename": 0,
- "creation": "2026-11-27 07:51:51.675994",
+ "creation": "2026-11-30 06:29:15.838462",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -14,6 +14,7 @@
   "clawback_reason",
   "recovery_status",
   "erpnext_purchase_invoice",
+  "franchise_settlement",
   "section_break_1",
   "original_commission",
   "clawback_percentage",
@@ -87,8 +88,17 @@
   {
    "fieldname": "erpnext_purchase_invoice",
    "fieldtype": "Link",
-   "label": "ERPNext Purchase Invoice",
-   "options": "Purchase Invoice"
+   "label": "Franchise Debit Note",
+   "options": "Purchase Invoice",
+   "description": "Franchise loans: the franchise's share of this clawback, recovered from them (a Debit Note, or their draft Purchase Invoice reduced)"
+  },
+  {
+   "fieldname": "franchise_settlement",
+   "fieldtype": "Link",
+   "label": "Franchise Settlement",
+   "options": "Franchise Settlement",
+   "read_only": 1,
+   "description": "Franchise loans: the settlement that took the franchise's share of this clawback off its payout"
   },
   {
    "fieldtype": "Section Break",
@@ -137,7 +147,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-27 07:51:51.675994",
+ "modified": "2026-11-30 06:29:15.838462",
  "modified_by": "Administrator",
  "module": "DSA Loan Portal",
  "name": "Commission Clawback",

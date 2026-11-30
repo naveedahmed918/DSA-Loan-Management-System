@@ -17,14 +17,15 @@ import sys
 
 import frappe
 
-EXCLUDE_APPLICATIONS = {"LAPP-2026-00004"}  # entered under a real person's name
+EXCLUDE_APPLICATIONS = {"LAPP-2026-00016"}  # entered by hand under a real person's name
 COMPANY = "__COMPANY__"
 ORDER = ["Lender Type", "Lender", "Lender Branch", "Loan Product", "Loan Scheme", "Commission Slab Structure",
          "Franchise", "DSA Branch", "Loan Lead", "Loan Customer", "Loan Application", "Document Checklist",
          "Loan Disbursement", "Lender Payout Statement", "Commission Calculation", "Commission Invoice",
          "Commission Clawback", "Franchise Settlement"]
 CLEAR = {"sales_invoice", "erpnext_sales_invoice", "erpnext_purchase_invoice", "erpnext_customer", "invoice_communication",
-         "invoice_email_recipients", "invoice_emailed_on", "invoice_error", "invoice_cc", "user_id"}
+         "invoice_email_recipients", "invoice_emailed_on", "invoice_error", "invoice_cc", "user_id",
+         "purchase_invoice", "purchase_invoice_amount", "erpnext_supplier"}  # franchise Purchase Invoices stay on the site
 DROP = {"owner", "modified_by", "_user_tags", "_comments", "_assign", "_liked_by", "_seen"}
 
 
@@ -54,11 +55,22 @@ def keep(dt, d, ex):
 	return not any(d.get(f) in ex.get(target, set()) for f, target in links.items())
 
 
+EMPLOYEE_FIELDS = ("branch_manager", "default_agent", "assigned_agent", "assigned_employee", "owner_employee")
+REAL_EMPLOYEES = set()  # filled in run(): employees who log in with a real (non example.com) address
+
+
+def real_employees():
+	"""Employees linked to a real person's login. They and every link to them stay out of the shared files."""
+	return {e.name for e in frappe.get_all("Employee", ["name", "user_id"]) if e.user_id and not e.user_id.endswith("@example.com")}
+
+
 def clean(d, attach_fields):
 	for k in list(d):
 		if k in DROP:
 			d.pop(k)
 		elif k in CLEAR or k in attach_fields:
+			d[k] = None
+		elif k in EMPLOYEE_FIELDS and d[k] in REAL_EMPLOYEES:
 			d[k] = None
 		elif k in ("company", "assigned_company") and d[k]:
 			d[k] = COMPANY
@@ -69,6 +81,8 @@ def clean(d, attach_fields):
 
 def run(out_dir):
 	os.makedirs(out_dir, exist_ok=True)
+	REAL_EMPLOYEES.clear()
+	REAL_EMPLOYEES.update(real_employees())
 	ex = excluded_sets()
 	counts = {}
 	for dt in ORDER:
@@ -82,7 +96,8 @@ def run(out_dir):
 			for t in meta.get_table_fields():
 				child_attach = {f.fieldname for f in frappe.get_meta(t.options).fields if f.fieldtype == "Attach"}
 				d[t.fieldname] = [clean(dict(c), child_attach) for c in d.get(t.fieldname) or []
-				                  if not (c.get("applicant") in ex.get("Loan Customer", set()))]
+				                  if not (c.get("applicant") in ex.get("Loan Customer", set())
+				                          or c.get("loan_application") in ex.get("Loan Application", set()))]
 			rows.append(clean(dict(d), attach))
 		counts[dt] = len(rows)
 		with open(os.path.join(out_dir, frappe.scrub(dt) + ".json"), "w", encoding="utf-8") as fh:
@@ -90,9 +105,10 @@ def run(out_dir):
 
 	employees = set()
 	for dt in ("DSA Branch", "Loan Lead", "Loan Application", "Franchise", "Commission Calculation"):
-		for f in ("branch_manager", "default_agent", "assigned_agent", "assigned_employee", "owner_employee"):
+		for f in EMPLOYEE_FIELDS:
 			if frappe.get_meta(dt).has_field(f):
 				employees |= set(frappe.get_all(dt, {f: ("is", "set")}, pluck=f))
+	employees -= REAL_EMPLOYEES
 	emp_rows = []
 	for e in sorted(employees):
 		doc = frappe.get_doc("Employee", e)

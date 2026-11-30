@@ -13,3 +13,5 @@ dsa_loan.patches.link_leads_customers_applications
 dsa_loan.patches.five_loan_types_and_purposes
 dsa_loan.patches.remove_extracted_data_doctypes
 dsa_loan.patches.commission_statement_invoice_line
+dsa_loan.patches.lead_branch
+dsa_loan.patches.remove_admin_dashboard_v2

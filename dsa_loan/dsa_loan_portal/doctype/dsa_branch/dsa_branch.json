@@ -1,7 +1,7 @@
 {
  "actions": [],
  "allow_rename": 0,
- "creation": "2026-11-27 07:51:51.675994",
+ "creation": "2026-11-28 15:02:50.907513",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -156,6 +156,11 @@
    "group": "Loan"
   },
   {
+   "link_doctype": "Loan Lead",
+   "link_fieldname": "dsa_branch",
+   "group": "Loan"
+  },
+  {
    "link_doctype": "Commission Calculation",
    "link_fieldname": "dsa_branch",
    "group": "Money"
@@ -166,7 +171,7 @@
    "group": "Money"
   }
  ],
- "modified": "2026-11-27 07:51:51.675994",
+ "modified": "2026-11-28 15:02:50.907513",
  "modified_by": "Administrator",
  "module": "DSA Loan Portal",
  "name": "DSA Branch",

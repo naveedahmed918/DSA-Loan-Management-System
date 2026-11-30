@@ -235,9 +235,11 @@ D["Franchise"] = dict(autoname="field:franchise_code", title="franchise_name", s
     F("franchise_status", "Select", ["Active", "Inactive", "Suspended", "Terminated"], reqd=1, default="Active", lst=1),
     S("Tax & Agreement"),
     F("pan", "Data", permlevel=1),
-    F("gstin", "Data"),
+    F("gstin", "Data", description="With a GSTIN the franchise's Purchase Invoices carry 18% GST"),
     C(),
     F("agreement_start_date", "Date"), F("agreement_end_date", "Date"),
+    # the franchise as an ERPNext Supplier, made by franchise_invoicing.py for its Purchase Invoices
+    F("erpnext_supplier", "Link", "Supplier", lbl="ERPNext Supplier", ro=1),
 ])
 
 # ---------------- PART B: TRANSACTIONS ----------------
@@ -253,6 +255,8 @@ D["Loan Lead"] = dict(autoname="format:LEAD-{YYYY}-{#####}", title="lead_title",
     F("lead_status", "Select", ["New", "Contacted", "Interested", "Qualified", "Converted", "Not Interested", "Lost"],
       reqd=1, default="New", lst=1),
     F("next_follow_up_date", "Date"),
+    F("dsa_branch", "Link", "DSA Branch", reqd=1, lst=1,
+      description="Branch that owns this lead. Filled by itself for branch users; limits who can see the lead."),
     F("customer_consent", "Check", description="Customer consented to be contacted and to data processing"),
     S("Requirement"),
     F("lead_source", "Select", ["Website", "Referral", "Agent", "Walk-in", "Advertisement", "Partner", "Other"], reqd=1),
@@ -373,6 +377,9 @@ D["Loan Application"] = dict(autoname="format:LAPP-{YYYY}-{#####}", title="custo
     F("sales_invoice", "Link", "Sales Invoice", ro=1, hidden=1),
     F("invoice_status", "Select", ["", "Awaiting Commission", "Invoice Created", "Emailed", "Email Pending", "Failed"], ro=1, hidden=1),
     F("invoice_amount", "Currency", ro=1, hidden=1),
+    # franchise loans: the franchise's share as a Purchase Invoice, made right after the Sales Invoice
+    F("purchase_invoice", "Link", "Purchase Invoice", ro=1, hidden=1, lbl="Franchise Purchase Invoice"),
+    F("purchase_invoice_amount", "Currency", ro=1, hidden=1, lbl="Franchise Purchase Invoice Amount"),
     C(),
     F("invoice_emailed_on", "Datetime", ro=1, hidden=1),
     F("invoice_email_recipients", "Small Text", ro=1, hidden=1),
@@ -463,6 +470,8 @@ D["Commission Invoice"] = dict(autoname="format:CIN-{YYYY}-{#####}", search="len
     F("invoice_status", "Select", ["Draft", "Pending Approval", "Submitted", "Partially Paid", "Paid", "Cancelled"],
       reqd=1, default="Draft", lst=1),
     F("erpnext_sales_invoice", "Link", "Sales Invoice", lbl="ERPNext Sales Invoice"),
+    F("erpnext_purchase_invoice", "Link", "Purchase Invoice", lbl="Franchise Purchase Invoice", ro=1,
+      depends="erpnext_purchase_invoice", description="The franchise's share of this commission (franchise loans only)"),
     S("Amounts"),
     F("taxable_amount", "Currency", reqd=1),
     F("cgst_amount", "Currency", lbl="CGST Amount"),
@@ -485,7 +494,11 @@ D["Commission Clawback"] = dict(autoname="format:CLB-{YYYY}-{#####}", search="co
                                     "Lender Reversal", "Other"], reqd=1),
     F("recovery_status", "Select", ["Pending", "Partially Recovered", "Recovered", "Waived", "Disputed"],
       reqd=1, default="Pending", lst=1),
-    F("erpnext_purchase_invoice", "Link", "Purchase Invoice", lbl="ERPNext Purchase Invoice"),
+    F("erpnext_purchase_invoice", "Link", "Purchase Invoice", lbl="Franchise Debit Note",
+      description="Franchise loans: the franchise's share of this clawback, recovered from them (a Debit Note, or their "
+                  "draft Purchase Invoice reduced)"),
+    F("franchise_settlement", "Link", "Franchise Settlement", ro=1,
+      description="Franchise loans: the settlement that took the franchise's share of this clawback off its payout"),
     S("Amounts"),
     F("original_commission", "Currency", reqd=1, ro=1, fetch="commission_calculation.gross_commission"),
     F("clawback_percentage", "Percent"),
@@ -536,15 +549,45 @@ D["Franchise Settlement"] = dict(autoname="format:FST-{YYYY}-{#####}", title="se
       description="Worked out per loan: 30% of the commission on Franchise Operated loans, 60% on Franchise Owned loans"),
     F("franchise_share_amount", "Currency", reqd=1, ro=1),
     C(),
-    F("deductions", "Currency"),
+    F("clawback_deduction", "Currency", ro=1,
+      description="The franchise's share of clawbacks on its loans (30% / 60% by channel), taken off once"),
+    F("deductions", "Currency", lbl="Other Deductions"),
     F("gst_amount", "Currency", lbl="GST Amount"),
     F("tds_amount", "Currency", lbl="TDS Amount"),
-    F("net_payable", "Currency", reqd=1, ro=1, lst=1),
+    F("net_payable", "Currency", reqd=1, ro=1, lst=1,
+      description="Franchise share - clawback deduction - other deductions + GST - TDS"),
+    S("Commissions Settled"),
+    F("commissions", "Table", "Franchise Settlement Commission", ro=1,
+      description="Filled on save: each commission received in the period, the franchise's share and its Purchase Invoice"),
+    F("clawbacks", "Table", "Franchise Settlement Clawback", ro=1, lbl="Clawbacks Deducted",
+      description="Filled on save while the settlement is not paid: clawbacks dated up to the period end that no other "
+                  "settlement has deducted (Waived and Disputed ones are left out)"),
     S("Payment"),
     F("settlement_date", "Date"),
     F("payment_reference", "Data"),
+])
+
+D["Franchise Settlement Commission"] = dict(istable=1, fields=[
+    F("commission_calculation", "Link", "Commission Calculation", ro=1, lst=1),
+    F("loan_application", "Link", "Loan Application", ro=1, lst=1),
+    F("business_channel", "Data", ro=1),
+    F("gross_commission", "Currency", ro=1),
     C(),
-    F("erpnext_purchase_invoice", "Link", "Purchase Invoice", lbl="ERPNext Purchase Invoice"),
+    F("share_percentage", "Percent", ro=1, lst=1),
+    F("share_amount", "Currency", ro=1, lst=1),
+    F("purchase_invoice", "Link", "Purchase Invoice", ro=1, lst=1),
+    F("purchase_invoice_status", "Data", ro=1),
+])
+
+D["Franchise Settlement Clawback"] = dict(istable=1, fields=[
+    F("commission_clawback", "Link", "Commission Clawback", ro=1, lst=1),
+    F("loan_application", "Link", "Loan Application", ro=1, lst=1),
+    F("clawback_reason", "Data", ro=1),
+    F("recovery_status", "Data", ro=1),
+    C(),
+    F("clawback_amount", "Currency", ro=1),
+    F("share_percentage", "Percent", ro=1, lst=1),
+    F("share_amount", "Currency", ro=1, lst=1),
 ])
 
 

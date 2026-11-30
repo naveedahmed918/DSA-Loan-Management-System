@@ -36,13 +36,29 @@ ROLES = [
 DSA_BRANCH_ROLES = ("DSA Branch Manager", "DSA Agent")
 FRANCHISE_ROLES = ("Franchise Partner", "Franchise Branch Manager", "Franchise Agent")
 RETIRED_ROLES = ("Branch Manager",)  # replaced by DSA Branch Manager / Franchise Branch Manager
+# Where each role lands after login (Role > Home Page): its own dashboard (page in dsa_loan_portal/page/franchise_*)
+ROLE_HOME = {
+	"DSA Admin": "desk/dsa-admin-dashboard",
+	"DSA Operations Manager": "desk/dsa-admin-dashboard",
+	"Franchise Partner": "desk/franchise-partner-dashboard",
+	"Franchise Branch Manager": "desk/franchise-branch-dashboard",
+	"Franchise Agent": "desk/franchise-agent-dashboard",
+	"DSA Accounts": "desk/dsa-accounts-dashboard",
+	"Document Verifier": "desk/document-verifier-dashboard",
+	"DSA Branch Manager": "desk/dsa-branch-dashboard",
+	"DSA Agent": "desk/dsa-agent-dashboard",
+}
 
 
 def create_roles():
-	"""Make sure the app's 8 roles exist and the retired ones are gone. Runs on install and before every migrate."""
+	"""Make sure the app's 9 roles exist (with their home page) and the retired ones are gone.
+	Runs on install and before every migrate."""
 	for role in ROLES:
 		if not frappe.db.exists("Role", role):
 			frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 1}).insert(ignore_permissions=True)
+		if ROLE_HOME.get(role) and frappe.db.get_value("Role", role, "home_page") != ROLE_HOME[role]:
+			frappe.db.set_value("Role", role, "home_page", ROLE_HOME[role])
+			frappe.cache.delete_key("home_page")
 	for role in RETIRED_ROLES:
 		if frappe.db.exists("Role", role) and not frappe.db.exists("Has Role", {"role": role, "parenttype": "User"}):
 			frappe.db.delete("Custom DocPerm", {"role": role})

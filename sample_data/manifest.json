@@ -36,19 +36,19 @@
   "Commission Slab Structure": 25,
   "Franchise": 2,
   "DSA Branch": 3,
-  "Loan Lead": 4,
-  "Loan Customer": 4,
-  "Loan Application": 4,
-  "Document Checklist": 4,
-  "Loan Disbursement": 5,
-  "Lender Payout Statement": 0,
-  "Commission Calculation": 5,
-  "Commission Invoice": 4,
-  "Commission Clawback": 0,
-  "Franchise Settlement": 0,
-  "Employee": 6
+  "Loan Lead": 21,
+  "Loan Customer": 20,
+  "Loan Application": 15,
+  "Document Checklist": 19,
+  "Loan Disbursement": 9,
+  "Lender Payout Statement": 6,
+  "Commission Calculation": 6,
+  "Commission Invoice": 12,
+  "Commission Clawback": 5,
+  "Franchise Settlement": 6,
+  "Employee": 3
  },
  "excluded_applications": [
-  "LAPP-2026-00004"
+  "LAPP-2026-00016"
  ]
 }

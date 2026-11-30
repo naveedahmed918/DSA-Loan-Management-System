@@ -44,10 +44,13 @@ def convert_to_customer(lead):
 				"alternate_mobile": lead.alternate_mobile,
 				"email": lead.email,
 				"employment_type": lead.employment_type,
+				"dsa_branch": lead.dsa_branch,
 			}
 		).insert().name
 	else:
 		# a returning customer: point them at their latest lead (older applications keep the lead they had)
 		frappe.db.set_value("Loan Customer", customer, "loan_lead", lead.name)
+		if not frappe.db.get_value("Loan Customer", customer, "dsa_branch"):
+			frappe.db.set_value("Loan Customer", customer, "dsa_branch", lead.dsa_branch)
 	frappe.db.set_value("Loan Lead", lead.name, "lead_status", "Converted")
 	return customer

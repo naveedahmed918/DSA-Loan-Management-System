@@ -20,8 +20,8 @@ cd ~/frappe/frappe-bench-v15/sites
 
 | Option | What it loads | Records |
 |---|---|---|
-| `--masters-only` | **Master data:** lender types, the 6 lenders and their branches, 32 products, 38 schemes, 122 document rules, commission slabs, 5 franchises with 10 DSA branches (each franchise linked to a branch in its own town), lender logins, 20 customers and the 6 demo employees they point to | 265 |
-| (none) | The master data **plus** 14 demo loans covering every status, with their documents, disbursements, commissions, payouts, clawbacks and settlements | 481 |
+| `--masters-only` | **Master data:** 4 lender types, the 5 lenders (SBI, HDFC, ICICI, LIC HFL, Bajaj HF) with 17 branches, 25 products, 5 schemes, 25 commission slabs, 2 franchises (NGP, NSK) with 3 DSA branches (PUN-HO, NGP-01, NSK-01) and the 3 demo employees they point to | 89 |
+| (none) | The master data **plus** 15 demo loans covering every application status and all three business channels, with 21 leads, 20 customers, their document checklists, disbursements, commissions, commission invoices, payout statements, clawbacks and franchise settlements | 208 |
 
 All people are fictional.
 
@@ -53,9 +53,18 @@ To refresh the files from a site: `../env/bin/python ../apps/dsa_loan/dev_tools/
 
 Scripts 4 and later rely on the results of the earlier ones.
 
+## Reset the demo loans on this site
+
+| Script | What it does |
+|---|---|
+| `wipe_loan_data.py` | Deletes every lead, customer, application and everything hanging off them (checklists, disbursements, commissions, invoices, payouts, clawbacks, settlements, the lender Sales Invoices with their GL entries, emails and history). Masters, employees and users stay. Take a backup first. |
+| `seed_cases.py` | Creates the 15 demo loans through the real controllers, so every automation runs (commissions, lender invoices, franchise Purchase Invoices, payouts, settlements, clawbacks). No email is sent. Needs the masters of `seed_master_and_cases.py`. |
+
+Then `../env/bin/python ../apps/dsa_loan/dev_tools/export_sample_data.py <site>` refreshes `sample_data/`.
+
 ## Check
 
-- `e2e_flow_test.py` walks the whole flow (86 checks) inside a transaction and rolls everything back, so the site is left as it was.
+- `e2e_flow_test.py` walks the whole flow (98 checks) inside a transaction and rolls everything back, so the site is left as it was.
 
 ## Notes
 

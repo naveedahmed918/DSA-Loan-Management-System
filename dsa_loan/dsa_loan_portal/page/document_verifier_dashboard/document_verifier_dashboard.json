@@ -1,0 +1,21 @@
+{
+  "doctype": "Page",
+  "name": "document-verifier-dashboard",
+  "page_name": "document-verifier-dashboard",
+  "title": "Document Verifier Dashboard",
+  "module": "DSA Loan Portal",
+  "standard": "Yes",
+  "roles": [
+    {
+      "role": "Document Verifier"
+    },
+    {
+      "role": "DSA Admin"
+    },
+    {
+      "role": "System Manager"
+    }
+  ],
+  "icon": "dashboard",
+  "modified": "2026-11-30 12:00:00.000000"
+}
