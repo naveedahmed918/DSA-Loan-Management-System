@@ -19,11 +19,35 @@ PRESETS = [
     {"value": "custom", "label": "Custom Range"},
 ]
 
+DSA_ROLES = {
+    "DSA Admin",
+    "DSA Operations Manager",
+    "Branch Manager",
+    "DSA Agent",
+    "Document Verifier",
+    "DSA Accounts",
+    "Franchise Partner",
+    "Franchise Manager",
+    "Franchise Staff",
+}
 
 def _guard():
-    """Keep APIs aligned with the existing System Manager-only dashboard page."""
-    frappe.only_for("System Manager")
+    """Allow authorized DSA dashboard users and System Managers."""
+    if frappe.session.user == "Guest":
+        frappe.throw(
+            _("Please log in to access the dashboard."),
+            frappe.PermissionError,
+        )
 
+    user_roles = set(frappe.get_roles())
+
+    allowed_roles = DSA_ROLES | {"System Manager"}
+
+    if not user_roles.intersection(allowed_roles):
+        frappe.throw(
+            _("You do not have permission to access this dashboard."),
+            frappe.PermissionError,
+        )
 
 def _has_doctype(doctype):
     return bool(frappe.db.exists("DocType", doctype))
@@ -119,49 +143,132 @@ def _safe_name(row, field):
 @frappe.whitelist()
 def get_context():
     _guard()
+
     user = frappe.get_cached_doc("User", frappe.session.user)
-    lender_rows = _read("Lender", ["lender_name", "lender_status"], order_by="lender_name asc", limit=1000)
+    roles = set(frappe.get_roles())
+
+    def can_read(doctype):
+        return (
+            _has_doctype(doctype)
+            and frappe.has_permission(doctype, "read")
+        )
+
+    # Lender filter
+    lender_rows = _read(
+        "Lender",
+        ["lender_name", "lender_status"],
+        order_by="lender_name asc",
+        limit=1000,
+    )
+
     lender_options = [{"value": "", "label": "All Lenders"}]
+
     lender_options.extend(
-        {"value": row.name, "label": row.get("lender_name") or row.name}
+        {
+            "value": row.name,
+            "label": row.get("lender_name") or row.name,
+        }
         for row in lender_rows
     )
 
-    sidebar = [
-        {"key": "dashboard", "label": "Dashboard", "icon": "layout-dashboard", "items": [
-            {"label": "Overview", "route": ["dsa-admin-dashboard-v2"]},
-        ]},
-        {"key": "lenders", "label": "Lender Management", "icon": "landmark", "items": [
-            {"label": "Lenders", "doctype": "Lender", "route": ["List", "Lender"]},
-            {"label": "Loan Products", "doctype": "Lender Loan Product", "route": ["List", "Lender Loan Product"]},
-            {"label": "Lender Branches", "doctype": "Lender Branch", "route": ["List", "Lender Branch"]},
-            {"label": "Agreements", "doctype": "Lender Agreement", "route": ["List", "Lender Agreement"]},
-        ]},
-        {"key": "operations", "label": "Operations", "icon": "briefcase-business", "items": [
-            {"label": "Applications", "doctype": "Lender Application", "route": ["List", "Lender Application"]},
-            {"label": "Documents", "doctype": "Lender Application Document", "route": ["List", "Lender Application Document"]},
-            {"label": "Queries", "doctype": "Lender Query", "route": ["List", "Lender Query"]},
-            {"label": "Sanction Conditions", "doctype": "Loan Sanction Condition", "route": ["List", "Loan Sanction Condition"]},
-            {"label": "Disbursements", "doctype": "Lender Disbursement", "route": ["List", "Lender Disbursement"]},
-        ]},
-        {"key": "finance", "label": "Finance", "icon": "wallet", "items": [
-            {"label": "Commissions", "doctype": "Lender Commission Record", "route": ["List", "Lender Commission Record"]},
-        ]},
-        {"key": "reports", "label": "Reports & Analytics", "icon": "chart-no-axes-combined", "items": [
-            {"label": "Reports", "route": ["List", "Report"]},
-        ]},
+    # Navigation grouped by business function
+    navigation = [
+        {
+            "key": "dashboard",
+            "label": "Dashboard",
+            "icon": "layout-dashboard",
+            "items": [
+                {
+                    "label": "Overview",
+                    "route": ["dsa-admin-dashboard-v2"],
+                }
+            ],
+        },
+        {
+            "key": "customers",
+            "label": "Leads & Customers",
+            "icon": "users",
+            "doctypes": [
+                ("Leads", "Loan Lead"),
+                ("Customers", "Loan Customer"),
+            ],
+        },
+        {
+            "key": "operations",
+            "label": "Loan Operations",
+            "icon": "briefcase-business",
+            "doctypes": [
+                ("Applications", "Loan Application"),
+                ("Documents", "Document Checklist"),
+                ("Disbursements", "Loan Disbursement"),
+            ],
+        },
+        {
+            "key": "finance",
+            "label": "Finance",
+            "icon": "wallet",
+            "doctypes": [
+                ("Commission Calculations", "Commission Calculation"),
+                ("Commission Invoices", "Commission Invoice"),
+                ("Commission Clawbacks", "Commission Clawback"),
+                ("Lender Payout Statements", "Lender Payout Statement"),
+            ],
+        },
+        {
+            "key": "network",
+            "label": "Network Management",
+            "icon": "network",
+            "doctypes": [
+                ("Lenders", "Lender"),
+                ("Lender Branches", "Lender Branch"),
+                ("DSA Branches", "DSA Branch"),
+                ("Franchises", "Franchise"),
+            ],
+        },
+    ]
+
+    sidebar = []
+
+    for section in navigation:
+        items = list(section.get("items", []))
+
+        for label, doctype in section.get("doctypes", []):
+            if can_read(doctype):
+                items.append({
+                    "label": label,
+                    "doctype": doctype,
+                    "route": ["List", doctype],
+                })
+
+        if items:
+            sidebar.append({
+                "key": section["key"],
+                "label": section["label"],
+                "icon": section["icon"],
+                "items": items,
+            })
+
+    # Quick actions
+    quick_action_definitions = [
+        ("New Lead", "plus", "Loan Lead"),
+        ("New Customer", "user-plus", "Loan Customer"),
+        ("New Application", "file-plus", "Loan Application"),
+        ("New Disbursement", "wallet", "Loan Disbursement"),
+        ("New Lender", "landmark", "Lender"),
     ]
 
     quick_actions = []
-    for label, icon_name, doctype in [
-        ("New Lender", "plus", "Lender"),
-        ("New Application", "file-plus", "Lender Application"),
-        ("New Query", "message-circle", "Lender Query"),
-        ("New Disbursement", "wallet", "Lender Disbursement"),
-        ("New Commission", "percent", "Lender Commission Record"),
-    ]:
-        if _has_doctype(doctype) and frappe.has_permission(doctype, "create"):
-            quick_actions.append({"label": label, "icon": icon_name, "doctype": doctype})
+
+    for label, icon_name, doctype in quick_action_definitions:
+        if (
+            _has_doctype(doctype)
+            and frappe.has_permission(doctype, "create")
+        ):
+            quick_actions.append({
+                "label": label,
+                "icon": icon_name,
+                "doctype": doctype,
+            })
 
     return {
         "first_name": user.first_name or "",
@@ -169,7 +276,8 @@ def get_context():
         "image": user.user_image or "",
         "user": frappe.session.user,
         "page": PAGE,
-        "is_system_manager": "System Manager" in frappe.get_roles(),
+        "roles": list(roles),
+        "is_system_manager": "System Manager" in roles,
         "presets": PRESETS,
         "default_preset": DEFAULT_PRESET,
         "lenders": lender_options,
@@ -183,77 +291,376 @@ def get_context():
 @frappe.whitelist()
 def get_overview(preset=None, lender=None, from_date=None, to_date=None):
     _guard()
+
     start, end = _period(preset or DEFAULT_PRESET, from_date, to_date)
     date_range = [str(start), str(end)]
-    selected_lender = lender if lender and frappe.db.exists("Lender", lender) else ""
-    lender_filters = _lender_filter(selected_lender)
 
-    lenders = _read("Lender", ["lender_name", "lender_status", "lender_type"], filters=( [["name", "=", selected_lender]] if selected_lender else [] ), order_by="lender_name asc", limit=1000)
-    lender_count = len(lenders)
-    active_lender_count = sum(1 for row in lenders if row.get("lender_status") == "Active")
+    selected_lender = (
+        lender
+        if lender and frappe.db.exists("Lender", lender)
+        else ""
+    )
 
-    app_filters = lender_filters + [_date_filter("submission_date", start, end)]
-    applications = _read("Lender Application", ["name", "lender", "application_status", "submitted_amount", "approved_amount", "submission_date", "sanction_date", "customer_loan_application", "loan_product"], app_filters, "submission_date desc")
-    # Query, document and sanction-condition records link through Lender Application,
-    # not directly to Lender. Resolve that relationship for the global lender filter.
-    related_application_names = []
-    if selected_lender:
-        related_application_names = [row.name for row in _read(
-            "Lender Application", ["name"], [["lender", "=", selected_lender]], limit=MAX_ROWS
-        )]
-    approved_states = {"Approved", "Sanctioned"}
-    approved_count = sum(1 for row in applications if row.get("application_status") in approved_states)
-    rejected_count = sum(1 for row in applications if row.get("application_status") == "Rejected")
+    lender_filters = [["lender", "=", selected_lender]] if selected_lender else []
 
-    disb_filters = lender_filters + [["disbursement_status", "=", "Processed"], _date_filter("disbursement_date", start, end)]
-    disbursements = _read("Lender Disbursement", ["name", "lender", "lender_application", "disbursement_amount", "disbursement_date", "disbursement_status"], disb_filters, "disbursement_date desc")
-    disbursed_amount = flt(sum(flt(row.get("disbursement_amount")) for row in disbursements), 2)
+    # --------------------------------------------------
+    # Applications
+    # --------------------------------------------------
+    applications = _read(
+        "Loan Application",
+        [
+            "name", "lender", "application_date", "application_status",
+            "final_status", "manager_approval", "requested_loan_amount",
+            "sanctioned_amount", "dsa_branch", "franchise",
+            "assigned_agent", "branch_manager",
+        ],
+        lender_filters + [_date_filter("application_date", start, end)],
+        "application_date desc",
+    )
 
-    commission_filters = lender_filters + [["commission_status", "=", "Pending"], _date_filter("commission_date", start, end)]
-    pending_commissions = _read("Lender Commission Record", ["name", "lender", "commission_amount", "commission_status", "commission_date"], commission_filters, "commission_date desc")
-    pending_commission_amount = flt(sum(flt(row.get("commission_amount")) for row in pending_commissions), 2)
+    application_count = len(applications)
 
-    query_filters = [["query_status", "in", ["Open", "In Progress", "Responded"]], ["raised_on", "between", [str(start) + " 00:00:00", str(end) + " 23:59:59"]]]
-    if selected_lender:
-        query_filters.append(["lender_application", "in", related_application_names or ["__no_matching_application__"]])
-    queries = _read("Lender Query", ["name", "lender_application", "query_subject", "query_status", "due_date", "raised_on"], query_filters, "raised_on desc")
+        # --------------------------------------------------
+    # Monthly application trend
+    # --------------------------------------------------
+    application_trend = []
+    current_month = date(start.year, start.month, 1)
 
-    pipeline_statuses = ["Draft", "Submitted", "Under Review", "Documents Required", "Approved", "Sanctioned", "Rejected", "Disbursed", "Withdrawn"]
+    while current_month <= end:
+        if current_month.month == 12:
+            next_month = date(current_month.year + 1, 1, 1)
+        else:
+            next_month = date(
+                current_month.year,
+                current_month.month + 1,
+                1,
+            )
+
+        month_count = sum(
+            1
+            for row in applications
+            if row.get("application_date")
+            and current_month <= getdate(row.application_date) < next_month
+        )
+
+        application_trend.append({
+            "month": current_month.strftime("%b %Y"),
+            "count": month_count,
+        })
+
+        current_month = next_month
+
+    sanctioned = [
+        row for row in applications
+        if row.get("final_status") == "Sanctioned"
+    ]
+
+    rejected = [
+        row for row in applications
+        if row.get("final_status") == "Rejected"
+    ]
+
+    ready = [
+        row for row in applications
+        if row.get("final_status") == "Ready for Submission"
+    ]
+
+    # --------------------------------------------------
+    # Leads
+    # --------------------------------------------------
+    leads = _read(
+        "Loan Lead",
+        [
+            "name", "lead_date", "lead_status",
+            "next_follow_up_date", "assigned_agent", "dsa_branch",
+        ],
+        [_date_filter("lead_date", start, end)],
+        "lead_date desc",
+    )
+
+    # --------------------------------------------------
+    # Disbursements
+    # --------------------------------------------------
+    disbursements = _read(
+        "Loan Disbursement",
+        [
+            "name", "loan_application", "lender",
+            "disbursement_date", "disbursement_status",
+            "current_disbursement_amount", "total_disbursed_amount",
+            "dsa_branch",
+        ],
+        lender_filters + [
+            ["disbursement_status", "=", "Confirmed"],
+            _date_filter("disbursement_date", start, end),
+        ],
+        "disbursement_date desc",
+    )
+
+    disbursed_amount = flt(
+        sum(flt(row.get("current_disbursement_amount")) for row in disbursements),
+        2,
+    )
+
+        # --------------------------------------------------
+    # Monthly disbursement trend
+    # --------------------------------------------------
+    disbursement_trend = []
+    current_month = date(start.year, start.month, 1)
+
+    while current_month <= end:
+        if current_month.month == 12:
+            next_month = date(current_month.year + 1, 1, 1)
+        else:
+            next_month = date(
+                current_month.year,
+                current_month.month + 1,
+                1,
+            )
+
+        monthly_rows = [
+            row for row in disbursements
+            if row.get("disbursement_date")
+            and current_month <= getdate(row.disbursement_date) < next_month
+        ]
+
+        disbursement_trend.append({
+            "month": current_month.strftime("%b %Y"),
+            "amount": flt(
+                sum(
+                    flt(row.get("current_disbursement_amount"))
+                    for row in monthly_rows
+                ),
+                2,
+            ),
+            "count": len(monthly_rows),
+        })
+
+        current_month = next_month
+
+    pending_disbursements = _read(
+        "Loan Disbursement",
+        ["name", "lender", "disbursement_status", "current_disbursement_amount"],
+        lender_filters + [
+            ["disbursement_status", "in", ["Draft", "Pending"]]
+        ],
+    )
+
+    # --------------------------------------------------
+    # Commission calculations
+    # --------------------------------------------------
+    commissions = _read(
+        "Commission Calculation",
+        [
+            "name", "lender", "loan_application",
+            "calculation_date", "calculation_status",
+            "gross_commission", "net_commission",
+            "dsa_branch", "franchise", "assigned_agent",
+        ],
+        lender_filters + [
+            _date_filter("calculation_date", start, end)
+        ],
+        "calculation_date desc",
+    )
+
+    commission_amount = flt(
+        sum(flt(row.get("net_commission")) for row in commissions),
+        2,
+    )
+
+    commission_count = len(commissions)
+
+    # --------------------------------------------------
+    # Commission invoices
+    # --------------------------------------------------
+    invoices = _read(
+        "Commission Invoice",
+        [
+            "name", "lender", "invoice_date",
+            "invoice_status", "invoice_total",
+        ],
+        lender_filters + [
+            _date_filter("invoice_date", start, end)
+        ],
+        "invoice_date desc",
+    )
+
+    pending_invoices = [
+        row for row in invoices
+        if row.get("invoice_status") in ["Draft", "Pending Approval"]
+    ]
+
+    # --------------------------------------------------
+    # Clawbacks
+    # --------------------------------------------------
+    clawbacks = _read(
+        "Commission Clawback",
+        [
+            "name", "lender", "clawback_date",
+            "recovery_status", "clawback_amount", "recovery_amount",
+        ],
+        lender_filters + [
+            _date_filter("clawback_date", start, end)
+        ],
+    )
+
+    # --------------------------------------------------
+    # Document verification
+    # --------------------------------------------------
+    checklists = _read(
+        "Document Checklist",
+        ["name", "loan_application", "dsa_branch"],
+        order_by="modified desc",
+    )
+
+    checklist_names = [row.name for row in checklists]
+
+    document_items = []
+
+    if checklist_names:
+        # Child rows are restricted to the accessible parent checklists.
+        document_items = frappe.get_all(
+            "Document Checklist Item",
+            filters={
+                "parent": ["in", checklist_names],
+                "parenttype": "Document Checklist",
+                "parentfield": "documents",
+            },
+            fields=["name", "parent", "document_name", "document_status"],
+            limit_page_length=MAX_ROWS,
+        )
+
+    document_statuses = [
+        "Pending",
+        "Received",
+        "Under Verification",
+        "Verified",
+        "Rejected",
+        "Resubmission Required",
+        "Not Applicable",
+    ]
+
+    document_counts = {
+        status: sum(
+            1 for item in document_items
+            if item.get("document_status") == status
+        )
+        for status in document_statuses
+    }
+
+    pending_documents = sum(
+        document_counts[status]
+        for status in ["Pending", "Received", "Under Verification", "Rejected", "Resubmission Required"]
+    )
+
+    # --------------------------------------------------
+    # Application pipeline
+    # --------------------------------------------------
+    pipeline_statuses = [
+        "Draft",
+        "Documents Pending",
+        "Ready for Submission",
+        "Submitted",
+        "Under Review",
+        "Query Raised",
+        "Sanctioned",
+        "Rejected",
+        "On Hold",
+        "Partially Disbursed",
+        "Disbursed",
+        "Withdrawn",
+        "Closed",
+    ]
+
     pipeline = []
+
     for status in pipeline_statuses:
-        count = sum(1 for row in applications if row.get("application_status") == status)
+        count = sum(
+            1 for row in applications
+            if row.get("final_status") == status
+        )
+
         pipeline.append({
             "label": status,
             "count": count,
-            "route": _route("Lender Application", {"application_status": status, **({"lender": selected_lender} if selected_lender else {}), "submission_date": ["between", date_range]}),
+            "route": _route(
+                "Loan Application",
+                {
+                    "final_status": status,
+                    **({"lender": selected_lender} if selected_lender else {}),
+                    "application_date": ["between", date_range],
+                },
+            ),
         })
 
+    # --------------------------------------------------
+    # Tasks
+    # --------------------------------------------------
     tasks = []
-    document_filters = [["verification_status", "=", "Pending"]]
-    if selected_lender:
-        document_filters.append(["lender_application", "in", related_application_names or ["__no_matching_application__"]])
-    pending_docs = _read("Lender Application Document", ["name", "lender_application", "verification_status"], document_filters, limit=1000)
-    if pending_docs:
-        tasks.append({"label": "Documents awaiting verification", "priority": "Medium", "count": len(pending_docs), "route": _route("Lender Application Document", {"verification_status": "Pending"})})
-    overdue_queries = [row for row in queries if row.get("due_date") and getdate(row.due_date) < getdate(nowdate())]
-    if overdue_queries:
-        tasks.append({"label": "Overdue lender queries", "priority": "High", "count": len(overdue_queries), "route": _route("Lender Query", {"query_status": ["in", ["Open", "In Progress", "Responded"]], "due_date": ["<", nowdate()]})})
-    condition_filters = [["condition_status", "in", ["Pending", "Submitted", "Rejected"]]]
-    if selected_lender:
-        condition_filters.append(["lender_application", "in", related_application_names or ["__no_matching_application__"]])
-    pending_conditions = _read("Loan Sanction Condition", ["name", "lender_application", "condition_status", "due_date"], condition_filters, limit=1000)
-    if pending_conditions:
-        tasks.append({"label": "Sanction conditions requiring action", "priority": "Medium", "count": len(pending_conditions), "route": _route("Loan Sanction Condition", {"condition_status": ["in", ["Pending", "Submitted", "Rejected"]]})})
-    pending_disbursements = _read("Lender Disbursement", ["name", "lender", "disbursement_amount"], _lender_filter(selected_lender) + [["disbursement_status", "=", "Pending"]], limit=1000)
+
+    if pending_documents:
+        tasks.append({
+            "label": "Documents requiring attention",
+            "priority": "High",
+            "count": pending_documents,
+            "route": _route("Document Checklist"),
+        })
+
     if pending_disbursements:
-        tasks.append({"label": "Disbursements pending processing", "priority": "Medium", "count": len(pending_disbursements), "route": _route("Lender Disbursement", {"disbursement_status": "Pending", **({"lender": selected_lender} if selected_lender else {})})})
+        tasks.append({
+            "label": "Disbursements awaiting confirmation",
+            "priority": "Medium",
+            "count": len(pending_disbursements),
+            "route": _route(
+                "Loan Disbursement",
+                {"disbursement_status": ["in", ["Draft", "Pending"]]},
+            ),
+        })
+
+    if pending_invoices:
+        tasks.append({
+            "label": "Commission invoices awaiting approval",
+            "priority": "Medium",
+            "count": len(pending_invoices),
+            "route": _route(
+                "Commission Invoice",
+                {"invoice_status": ["in", ["Draft", "Pending Approval"]]},
+            ),
+        })
+
+    overdue_leads = [
+        row for row in leads
+        if row.get("next_follow_up_date")
+        and getdate(row.next_follow_up_date) < getdate(nowdate())
+    ]
+
+    if overdue_leads:
+        tasks.append({
+            "label": "Overdue lead follow-ups",
+            "priority": "High",
+            "count": len(overdue_leads),
+            "route": _route(
+                "Loan Lead",
+                {"next_follow_up_date": ["<", nowdate()]},
+            ),
+        })
+
+    # --------------------------------------------------
+    # Lender performance
+    # --------------------------------------------------
+    lenders = _read(
+        "Lender",
+        ["lender_name", "lender_status", "lender_type"],
+        [["name", "=", selected_lender]] if selected_lender else [],
+        "lender_name asc",
+        1000,
+    )
 
     performance = {}
+
     for row in lenders:
-        key = row.name
-        performance[key] = {
-            "lender": key,
-            "lender_name": row.get("lender_name") or key,
+        performance[row.name] = {
+            "lender": row.name,
+            "lender_name": row.get("lender_name") or row.name,
             "status": row.get("lender_status") or "",
             "lender_type": row.get("lender_type") or "",
             "applications": 0,
@@ -261,30 +668,97 @@ def get_overview(preset=None, lender=None, from_date=None, to_date=None):
             "disbursed": 0.0,
             "commission": 0.0,
         }
+
     for row in applications:
         item = performance.get(row.get("lender"))
         if item:
             item["applications"] += 1
-            if row.get("application_status") in approved_states:
+            if row.get("final_status") == "Sanctioned":
                 item["approved"] += 1
+
     for row in disbursements:
         item = performance.get(row.get("lender"))
         if item:
-            item["disbursed"] += flt(row.get("disbursement_amount"))
-    for row in pending_commissions:
+            item["disbursed"] += flt(
+                row.get("current_disbursement_amount")
+            )
+
+    for row in commissions:
         item = performance.get(row.get("lender"))
         if item:
-            item["commission"] += flt(row.get("commission_amount"))
+            item["commission"] += flt(row.get("net_commission"))
 
+    # --------------------------------------------------
+    # KPIs
+    # --------------------------------------------------
     kpis = [
-        {"key": "lenders", "label": "Total Lenders", "value": lender_count, "format": "Number", "route": _route("Lender", {"name": selected_lender} if selected_lender else {}), "preview": "Lender master records in the selected lender scope."},
-        {"key": "active_lenders", "label": "Active Lenders", "value": active_lender_count, "format": "Number", "route": _route("Lender", {"lender_status": "Active", **({"name": selected_lender} if selected_lender else {})}), "preview": "Lenders whose master status is Active."},
-        {"key": "applications", "label": "Applications", "value": len(applications), "format": "Number", "route": _route("Lender Application", {**({"lender": selected_lender} if selected_lender else {}), "submission_date": ["between", date_range]}), "preview": "Lender application submissions in the selected date range."},
-        {"key": "approved", "label": "Approved / Sanctioned", "value": approved_count, "format": "Number", "route": _route("Lender Application", {"application_status": ["in", ["Approved", "Sanctioned"]], **({"lender": selected_lender} if selected_lender else {}), "submission_date": ["between", date_range]}), "preview": "Applications currently in Approved or Sanctioned status."},
-        {"key": "rejected", "label": "Rejected", "value": rejected_count, "format": "Number", "route": _route("Lender Application", {"application_status": "Rejected", **({"lender": selected_lender} if selected_lender else {}), "submission_date": ["between", date_range]}), "preview": "Applications currently in Rejected status."},
-        {"key": "disbursed", "label": "Disbursed Amount", "value": disbursed_amount, "format": "Currency", "route": _route("Lender Disbursement", {"disbursement_status": "Processed", **({"lender": selected_lender} if selected_lender else {}), "disbursement_date": ["between", date_range]}), "preview": "Sum of Processed disbursement amounts in the selected date range."},
-        {"key": "commission", "label": "Pending Commission", "value": pending_commission_amount, "format": "Currency", "route": _route("Lender Commission Record", {"commission_status": "Pending", **({"lender": selected_lender} if selected_lender else {}), "commission_date": ["between", date_range]}), "preview": "Pending-status commission records only. Partially Paid balances are not inferred because the DocType has no outstanding-amount field."},
-        {"key": "queries", "label": "Open Queries", "value": len(queries), "format": "Number", "route": _route("Lender Query", {"query_status": ["in", ["Open", "In Progress", "Responded"]], **({"lender": selected_lender} if selected_lender else {}), "raised_on": ["between", [str(start) + " 00:00:00", str(end) + " 23:59:59"]]}), "preview": "Queries not yet Resolved or Closed."},
+        {
+            "key": "applications",
+            "label": "Total Applications",
+            "value": application_count,
+            "format": "Number",
+            "route": _route("Loan Application"),
+            "preview": "Applications created during the selected period.",
+        },
+        {
+            "key": "leads",
+            "label": "Total Leads",
+            "value": len(leads),
+            "format": "Number",
+            "route": _route("Loan Lead"),
+            "preview": "Leads created during the selected period.",
+        },
+        {
+            "key": "sanctioned",
+            "label": "Sanctioned Applications",
+            "value": len(sanctioned),
+            "format": "Number",
+            "route": _route("Loan Application", {"final_status": "Sanctioned"}),
+            "preview": "Applications currently sanctioned.",
+        },
+        {
+            "key": "rejected",
+            "label": "Rejected Applications",
+            "value": len(rejected),
+            "format": "Number",
+            "route": _route("Loan Application", {"final_status": "Rejected"}),
+            "preview": "Applications currently rejected.",
+        },
+        {
+            "key": "disbursed",
+            "label": "Disbursed Amount",
+            "value": disbursed_amount,
+            "format": "Currency",
+            "route": _route("Loan Disbursement", {"disbursement_status": "Confirmed"}),
+            "preview": "Confirmed disbursements during the selected period.",
+        },
+        {
+            "key": "documents",
+            "label": "Documents Requiring Attention",
+            "value": pending_documents,
+            "format": "Number",
+            "route": _route("Document Checklist"),
+            "preview": "Checklist items not yet verified or closed.",
+        },
+        {
+            "key": "commission",
+            "label": "Net Commission Calculated",
+            "value": commission_amount,
+            "format": "Currency",
+            "route": _route("Commission Calculation"),
+            "preview": "Net commission across calculation records in the selected period.",
+        },
+        {
+            "key": "invoices",
+            "label": "Pending Commission Invoices",
+            "value": len(pending_invoices),
+            "format": "Number",
+            "route": _route(
+                "Commission Invoice",
+                {"invoice_status": ["in", ["Draft", "Pending Approval"]]},
+            ),
+            "preview": "Invoices awaiting approval.",
+        },
     ]
 
     return {
@@ -294,12 +768,38 @@ def get_overview(preset=None, lender=None, from_date=None, to_date=None):
         "currency": "INR",
         "data": {
             "kpis": kpis,
+            "application_trend": application_trend,
+            "disbursement_trend": disbursement_trend,
             "pipeline": pipeline,
             "tasks": tasks,
-            "lenders": sorted(performance.values(), key=lambda item: (-item["applications"], item["lender_name"])),
-            "disbursements": {"amount": disbursed_amount, "count": len(disbursements), "average": flt(disbursed_amount / len(disbursements), 2) if disbursements else 0},
-            "commissions": {"pending_amount": pending_commission_amount, "pending_count": len(pending_commissions)},
-            "query_count": len(queries),
+            "lenders": sorted(
+                performance.values(),
+                key=lambda item: (
+                    -item["applications"],
+                    item["lender_name"],
+                ),
+            ),
+            "disbursements": {
+                "amount": disbursed_amount,
+                "count": len(disbursements),
+                "average": flt(
+                    disbursed_amount / len(disbursements), 2
+                ) if disbursements else 0,
+            },
+            "commissions": {
+                "amount": commission_amount,
+                "count": commission_count,
+            },
+            "query_count": 0,
+            "documents": document_counts,
+            "clawbacks": {
+                "count": len(clawbacks),
+                "amount": flt(
+                    sum(flt(row.get("clawback_amount")) for row in clawbacks),
+                    2,
+                ),
+            },
+            "ready_for_submission": len(ready),
         },
     }
 
@@ -307,30 +807,60 @@ def get_overview(preset=None, lender=None, from_date=None, to_date=None):
 @frappe.whitelist()
 def search(txt=""):
     _guard()
-    txt = (txt or "").strip().replace("%", "")[:60]
+
+    txt = (txt or "").strip().replace("%", "").replace("_", "")[:60]
+
     if len(txt) < 2:
         return []
+
     like = f"%{txt}%"
+
     specs = [
-        ("Lender", ["lender_name", "name"], "lender_name", "lender_status"),
-        ("Lender Application", ["name", "lender_reference_number"], None, "application_status"),
-        ("Lender Loan Product", ["product_name", "product_code"], "product_name", "lender"),
-        ("Lender Query", ["name", "query_subject"], "query_subject", "query_status"),
+        ("Loan Lead", ["lead_title", "customer_name", "mobile_number"], "lead_title", "lead_status"),
+        ("Loan Customer", ["customer_name", "mobile_number", "email"], "customer_name", "customer_status"),
+        ("Loan Application", ["name", "lender_application_number"], None, "final_status"),
+        ("Loan Disbursement", ["name", "lender_reference_number"], None, "disbursement_status"),
+        ("Commission Calculation", ["name"], None, "calculation_status"),
+        ("Lender", ["lender_name", "lender_code"], "lender_name", "lender_status"),
+        ("Franchise", ["franchise_name", "franchise_code"], "franchise_name", "franchise_status"),
+        ("DSA Branch", ["branch_name", "branch_code"], "branch_name", "branch_status"),
     ]
-    out = []
+
+    results = []
+
     for doctype, match_fields, title_field, sub_field in specs:
         if not _has_doctype(doctype) or not frappe.has_permission(doctype, "read"):
             continue
+
         available = _fields(doctype)
         columns = [field for field in match_fields if field in available]
+
         if not columns:
             continue
-        selected = ["name"] + [field for field in (title_field, sub_field) if field and field in available]
-        rows = frappe.get_list(doctype, fields=list(dict.fromkeys(selected)), or_filters=[[field, "like", like] for field in columns], order_by="modified desc", limit_page_length=5)
-        for row in rows:
-            out.append({"doctype": doctype, "name": row.name, "title": row.get(title_field) or row.name if title_field else row.name, "sub": row.get(sub_field) or "" if sub_field else ""})
-    return out
 
+        selected = ["name"]
+
+        for field in [title_field, sub_field]:
+            if field and field in available:
+                selected.append(field)
+
+        rows = frappe.get_list(
+            doctype,
+            fields=list(dict.fromkeys(selected)),
+            or_filters=[[field, "like", like] for field in columns],
+            order_by="modified desc",
+            limit_page_length=5,
+        )
+
+        for row in rows:
+            results.append({
+                "doctype": doctype,
+                "name": row.name,
+                "title": row.get(title_field) or row.name if title_field else row.name,
+                "sub": row.get(sub_field) or "" if sub_field else "",
+            })
+
+    return results
 
 @frappe.whitelist()
 def get_notifications():

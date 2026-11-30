@@ -12,9 +12,16 @@
   "owner": "Administrator",
   "page_name": "dsa-admin-dashboard-v2",
   "roles": [
-    {
-      "role": "System Manager"
-    }
+    {"role": "System Manager"},
+    {"role": "DSA Admin"},
+    {"role": "DSA Operations Manager"},
+    {"role": "Branch Manager"},
+    {"role": "DSA Agent"},
+    {"role": "Document Verifier"},
+    {"role": "DSA Accounts"},
+    {"role": "Franchise Partner"},
+    {"role": "Franchise Manager"},
+    {"role": "Franchise Staff"}
   ],
   "script": null,
   "standard": "Yes",
