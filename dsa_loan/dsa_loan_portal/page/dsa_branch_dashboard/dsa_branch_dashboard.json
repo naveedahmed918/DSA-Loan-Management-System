@@ -1,0 +1,21 @@
+{
+  "doctype": "Page",
+  "name": "dsa-branch-dashboard",
+  "page_name": "dsa-branch-dashboard",
+  "title": "DSA Branch Dashboard",
+  "module": "DSA Loan Portal",
+  "standard": "Yes",
+  "roles": [
+    {
+      "role": "DSA Branch Manager"
+    },
+    {
+      "role": "DSA Admin"
+    },
+    {
+      "role": "System Manager"
+    }
+  ],
+  "icon": "dashboard",
+  "modified": "2026-11-30 12:00:00.000000"
+}

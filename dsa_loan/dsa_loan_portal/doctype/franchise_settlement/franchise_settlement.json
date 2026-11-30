@@ -1,0 +1,272 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-11-30 06:29:15.838462",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "settlement_number",
+  "franchise",
+  "company",
+  "column_break_1",
+  "settlement_period_from",
+  "settlement_period_to",
+  "settlement_status",
+  "section_break_1",
+  "total_gross_commission",
+  "franchise_share_percentage",
+  "franchise_share_amount",
+  "column_break_2",
+  "clawback_deduction",
+  "deductions",
+  "gst_amount",
+  "tds_amount",
+  "net_payable",
+  "section_break_2",
+  "commissions",
+  "clawbacks",
+  "section_break_3",
+  "settlement_date",
+  "payment_reference"
+ ],
+ "fields": [
+  {
+   "fieldname": "settlement_number",
+   "fieldtype": "Data",
+   "label": "Settlement Number",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "franchise",
+   "fieldtype": "Link",
+   "label": "Franchise",
+   "options": "Franchise",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1,
+   "fetch_from": "franchise.company",
+   "fetch_if_empty": 1
+  },
+  {
+   "fieldtype": "Column Break",
+   "fieldname": "column_break_1"
+  },
+  {
+   "fieldname": "settlement_period_from",
+   "fieldtype": "Date",
+   "label": "Settlement Period From",
+   "reqd": 1
+  },
+  {
+   "fieldname": "settlement_period_to",
+   "fieldtype": "Date",
+   "label": "Settlement Period To",
+   "reqd": 1
+  },
+  {
+   "fieldname": "settlement_status",
+   "fieldtype": "Select",
+   "label": "Settlement Status",
+   "options": "Draft\nPending Approval\nApproved\nPartially Paid\nPaid\nCancelled",
+   "reqd": 1,
+   "default": "Draft",
+   "in_list_view": 1
+  },
+  {
+   "fieldtype": "Section Break",
+   "label": "Amounts",
+   "fieldname": "section_break_1"
+  },
+  {
+   "fieldname": "total_gross_commission",
+   "fieldtype": "Currency",
+   "label": "Total Gross Commission",
+   "read_only": 1,
+   "description": "Gross commission received (Paid / Partially Paid) on this franchise's calculations in the period"
+  },
+  {
+   "fieldname": "franchise_share_percentage",
+   "fieldtype": "Percent",
+   "label": "Franchise Share % (overall)",
+   "read_only": 1,
+   "description": "Worked out per loan: 30% of the commission on Franchise Operated loans, 60% on Franchise Owned loans"
+  },
+  {
+   "fieldname": "franchise_share_amount",
+   "fieldtype": "Currency",
+   "label": "Franchise Share Amount",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldtype": "Column Break",
+   "fieldname": "column_break_2"
+  },
+  {
+   "fieldname": "clawback_deduction",
+   "fieldtype": "Currency",
+   "label": "Clawback Deduction",
+   "read_only": 1,
+   "description": "The franchise's share of clawbacks on its loans (30% / 60% by channel), taken off once"
+  },
+  {
+   "fieldname": "deductions",
+   "fieldtype": "Currency",
+   "label": "Other Deductions"
+  },
+  {
+   "fieldname": "gst_amount",
+   "fieldtype": "Currency",
+   "label": "GST Amount"
+  },
+  {
+   "fieldname": "tds_amount",
+   "fieldtype": "Currency",
+   "label": "TDS Amount"
+  },
+  {
+   "fieldname": "net_payable",
+   "fieldtype": "Currency",
+   "label": "Net Payable",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1,
+   "description": "Franchise share - clawback deduction - other deductions + GST - TDS"
+  },
+  {
+   "fieldtype": "Section Break",
+   "label": "Commissions Settled",
+   "fieldname": "section_break_2"
+  },
+  {
+   "fieldname": "commissions",
+   "fieldtype": "Table",
+   "label": "Commissions",
+   "options": "Franchise Settlement Commission",
+   "read_only": 1,
+   "description": "Filled on save: each commission received in the period, the franchise's share and its Purchase Invoice"
+  },
+  {
+   "fieldname": "clawbacks",
+   "fieldtype": "Table",
+   "label": "Clawbacks Deducted",
+   "options": "Franchise Settlement Clawback",
+   "read_only": 1,
+   "description": "Filled on save while the settlement is not paid: clawbacks dated up to the period end that no other settlement has deducted (Waived and Disputed ones are left out)"
+  },
+  {
+   "fieldtype": "Section Break",
+   "label": "Payment",
+   "fieldname": "section_break_3"
+  },
+  {
+   "fieldname": "settlement_date",
+   "fieldtype": "Date",
+   "label": "Settlement Date"
+  },
+  {
+   "fieldname": "payment_reference",
+   "fieldtype": "Data",
+   "label": "Payment Reference"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [
+  {
+   "link_doctype": "Commission Clawback",
+   "link_fieldname": "franchise_settlement",
+   "group": "Money"
+  }
+ ],
+ "modified": "2026-11-30 06:29:15.838462",
+ "modified_by": "Administrator",
+ "module": "DSA Loan Portal",
+ "name": "Franchise Settlement",
+ "owner": "Administrator",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "FST-.YYYY.-.#####",
+ "naming_rule": "Expression (old style)",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "DSA Admin",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "export": 1
+  },
+  {
+   "role": "DSA Accounts",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "DSA Operations Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "export": 1
+  },
+  {
+   "role": "DSA Branch Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "export": 1
+  },
+  {
+   "role": "Franchise Partner",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "export": 1
+  },
+  {
+   "role": "Franchise Branch Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  }
+ ],
+ "track_changes": 1,
+ "title_field": "settlement_number",
+ "show_title_field_in_link": 1,
+ "search_fields": "settlement_number,franchise"
+}

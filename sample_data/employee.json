@@ -1,0 +1,38 @@
+[
+ {
+  "name": "HR-EMP-00002",
+  "first_name": "Rahul",
+  "last_name": "Kulkarni",
+  "employee_name": "Rahul Kulkarni",
+  "gender": "Male",
+  "date_of_birth": "1994-02-14",
+  "date_of_joining": "2025-04-01",
+  "status": "Active",
+  "company": "__COMPANY__",
+  "naming_series": "HR-EMP-"
+ },
+ {
+  "name": "HR-EMP-00003",
+  "first_name": "Vikram",
+  "last_name": "Desai",
+  "employee_name": "Vikram Desai",
+  "gender": "Male",
+  "date_of_birth": "1982-09-30",
+  "date_of_joining": "2025-04-01",
+  "status": "Active",
+  "company": "__COMPANY__",
+  "naming_series": "HR-EMP-"
+ },
+ {
+  "name": "HR-EMP-00004",
+  "first_name": "Sneha",
+  "last_name": "Joshi",
+  "employee_name": "Sneha Joshi",
+  "gender": "Female",
+  "date_of_birth": "1996-07-07",
+  "date_of_joining": "2025-04-01",
+  "status": "Active",
+  "company": "__COMPANY__",
+  "naming_series": "HR-EMP-"
+ }
+]

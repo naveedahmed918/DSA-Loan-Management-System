@@ -1,0 +1,21 @@
+{
+  "doctype": "Page",
+  "name": "dsa-admin-dashboard",
+  "page_name": "dsa-admin-dashboard",
+  "title": "DSA Admin Dashboard",
+  "module": "DSA Loan Portal",
+  "standard": "Yes",
+  "roles": [
+    {
+      "role": "DSA Admin"
+    },
+    {
+      "role": "DSA Operations Manager"
+    },
+    {
+      "role": "System Manager"
+    }
+  ],
+  "icon": "dashboard",
+  "modified": "2026-11-28 21:30:00.000000"
+}
