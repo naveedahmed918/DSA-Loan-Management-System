@@ -92,12 +92,13 @@ def run():
 	# ---------- lead -> customer -> application ----------
 	lead = doc({"doctype": "Loan Lead", "lead_title": "E2E walk-in", "customer_name": "E2E Borrower", "mobile_number": "9123456780",
 	            "lead_source": "Walk-in", "loan_type": "Home Loan", "estimated_loan_amount": 3000000, "employment_type": "Salaried",
-	            })
+	            "dsa_branch": fr_branch.name})
 	expect_error("Lead cannot be set Converted by hand", lambda: (setattr(lead, "lead_status", "Converted"), lead.save()))
 	lead.reload()
 	from dsa_loan.dsa_loan_portal.doctype.loan_lead.loan_lead import convert_to_customer
 	cust = convert_to_customer(lead.name)
 	check("Lead converted into a Loan Customer", status("Loan Customer", cust, "mobile_number") == "9123456780", cust)
+	check("Customer takes the lead's branch", status("Loan Customer", cust, "dsa_branch") == fr_branch.name)
 	check("Lead marked Converted", status("Loan Lead", lead.name, "lead_status") == "Converted")
 
 	co = doc({"doctype": "Loan Customer", "customer_name": "E2E Spouse", "mobile_number": "9123456781", "employment_type": "Salaried"}).name
@@ -269,9 +270,13 @@ def run():
 	fs = frappe.get_doc("Franchise Settlement", auto_fs[0])
 	fs.update({"deductions": 1000, "tds_amount": 500})
 	fs.save()
-	check("Franchise Owned loan: settlement share 60% of received commission", fs.total_gross_commission == 15000
-	      and fs.franchise_share_percentage == 60 and fs.franchise_share_amount == 9000 and fs.net_payable == 7500,
-	      f"{fs.total_gross_commission} {fs.franchise_share_amount} {fs.net_payable}")
+	check("Franchise Owned loan: settlement share 60% of received commission, less 60% of the 2500 clawback",
+	      fs.total_gross_commission == 15000 and fs.franchise_share_percentage == 60 and fs.franchise_share_amount == 9000
+	      and fs.clawback_deduction == 1500 and fs.net_payable == 6000,
+	      f"{fs.total_gross_commission} {fs.franchise_share_amount} -{fs.clawback_deduction} = {fs.net_payable}")
+	check("AUTO: franchise Purchase Invoice drafted after the Sales Invoice (60%, less 60% of the clawback)",
+	      status("Loan Application", app.name, "purchase_invoice")
+	      and frappe.db.get_value("Purchase Invoice", status("Loan Application", app.name, "purchase_invoice"), "net_total") == 9000 - 1500)
 	check_access(company, lender, prod, agent, fr_branch, app, cust)
 
 	expect_error("Overlapping settlement period rejected", lambda: doc({"doctype": "Franchise Settlement", "settlement_number": "E2E-FS-2",
@@ -327,6 +332,9 @@ def check_access(company, lender, prod, agent, branch, app, cust):
 	b2 = doc({"doctype": "DSA Branch", "branch_name": "E2E Mumbai", "branch_code": "E2EMU",
 	          "company": company, "address_line_1": "LBS Marg", "city": "Mumbai", "state": "Maharashtra", "pincode": "400070"})
 	other = doc({"doctype": "Loan Customer", "customer_name": "E2E Other", "mobile_number": "9123456790", "dsa_branch": b2.name})
+	other_lead = doc({"doctype": "Loan Lead", "lead_title": "E2E other branch", "customer_name": "E2E Other Lead",
+	                  "mobile_number": "9123456791", "lead_source": "Walk-in", "loan_type": "Home Loan", "dsa_branch": b2.name})
+	own_lead = frappe.db.get_value("Loan Customer", cust, "loan_lead")
 
 	def user(email, role):
 		u = frappe.get_doc({"doctype": "User", "email": email, "first_name": email.split("@")[0], "send_welcome_email": 0,
@@ -347,6 +355,8 @@ def check_access(company, lender, prod, agent, branch, app, cust):
 		frappe.set_user(dsa_agent_u)
 		seen = frappe.get_list("Loan Customer", pluck="name")
 		check("DSA Agent sees only their DSA branch", other.name in seen and cust not in seen, seen)
+		leads = frappe.get_list("Loan Lead", pluck="name")
+		check("DSA Agent sees only their branch's leads", other_lead.name in leads and own_lead not in leads, leads)
 		frappe.set_user(fbm_u)
 		check("Franchise Branch Manager can delete own-branch applications, cannot see lender commission",
 		      frappe.has_permission("Loan Application", "delete", app.name)
@@ -356,6 +366,8 @@ def check_access(company, lender, prod, agent, branch, app, cust):
 		frappe.set_user(agent_u)
 		seen = frappe.get_list("Loan Customer", pluck="name")
 		check("Agent sees own-branch customers only", cust in seen and other.name not in seen, seen)
+		leads = frappe.get_list("Loan Lead", pluck="name")
+		check("Franchise Agent sees only their branch's leads", own_lead in leads and other_lead.name not in leads, leads)
 		check("Agent sees own-branch application", app.name in frappe.get_list("Loan Application", pluck="name"))
 		check("Agent can read PAN (permlevel 1)", frappe.get_doc("Loan Customer", cust).has_permlevel_access_to("pan"))
 		check("Agent cannot delete applications", not frappe.has_permission("Loan Application", "delete", app.name))

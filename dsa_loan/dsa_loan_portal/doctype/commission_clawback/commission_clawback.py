@@ -45,3 +45,10 @@ class CommissionClawback(Document):
 	def on_update(self):
 		if self.recovery_status == "Recovered" and flt(self.clawback_amount) >= flt(self.original_commission):
 			frappe.db.set_value("Commission Calculation", self.commission_calculation, "calculation_status", "Reversed")
+		before = self.get_doc_before_save()
+		if before and before.recovery_status in ("Waived", "Disputed") and self.recovery_status not in ("Waived", "Disputed"):
+			# the dispute is over: the franchise now gives back its share (Purchase Invoice and next settlement)
+			from dsa_loan.dsa_loan_portal.franchise_invoicing import recover_on_clawback, refresh_draft_settlements
+
+			recover_on_clawback(self)
+			refresh_draft_settlements(self)

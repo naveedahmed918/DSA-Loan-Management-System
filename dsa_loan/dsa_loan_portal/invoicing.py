@@ -305,7 +305,9 @@ def grant_accounts_access():
 	from frappe.permissions import add_permission, update_permission_property
 
 	rights = {"Sales Invoice": ("read", "write", "create", "submit", "cancel", "print", "email", "report"),
-	          "Customer": ("read", "write", "create", "report")}
+	          "Customer": ("read", "write", "create", "report"),
+	          "Purchase Invoice": ("read", "write", "create", "submit", "cancel", "print", "email", "report"),
+	          "Supplier": ("read", "write", "create", "report")}
 	for doctype, props in rights.items():
 		if not frappe.db.exists("DocType", doctype):
 			continue
@@ -316,5 +318,8 @@ def grant_accounts_access():
 
 
 def after_migrate():
+	from dsa_loan.dsa_loan_portal.franchise_invoicing import ensure_setup as franchise_setup
+
 	ensure_setup()
+	franchise_setup()
 	grant_accounts_access()

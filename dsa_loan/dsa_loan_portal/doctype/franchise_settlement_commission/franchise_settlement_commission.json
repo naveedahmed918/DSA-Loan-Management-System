@@ -1,0 +1,93 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-11-30 06:20:05.029603",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "commission_calculation",
+  "loan_application",
+  "business_channel",
+  "gross_commission",
+  "column_break_1",
+  "share_percentage",
+  "share_amount",
+  "purchase_invoice",
+  "purchase_invoice_status"
+ ],
+ "fields": [
+  {
+   "fieldname": "commission_calculation",
+   "fieldtype": "Link",
+   "label": "Commission Calculation",
+   "options": "Commission Calculation",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "loan_application",
+   "fieldtype": "Link",
+   "label": "Loan Application",
+   "options": "Loan Application",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "business_channel",
+   "fieldtype": "Data",
+   "label": "Business Channel",
+   "read_only": 1
+  },
+  {
+   "fieldname": "gross_commission",
+   "fieldtype": "Currency",
+   "label": "Gross Commission",
+   "read_only": 1
+  },
+  {
+   "fieldtype": "Column Break",
+   "fieldname": "column_break_1"
+  },
+  {
+   "fieldname": "share_percentage",
+   "fieldtype": "Percent",
+   "label": "Share Percentage",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "share_amount",
+   "fieldtype": "Currency",
+   "label": "Share Amount",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "purchase_invoice",
+   "fieldtype": "Link",
+   "label": "Purchase Invoice",
+   "options": "Purchase Invoice",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "purchase_invoice_status",
+   "fieldtype": "Data",
+   "label": "Purchase Invoice Status",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-30 06:20:05.029603",
+ "modified_by": "Administrator",
+ "module": "DSA Loan Portal",
+ "name": "Franchise Settlement Commission",
+ "owner": "Administrator",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1,
+ "permissions": []
+}

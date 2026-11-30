@@ -3,7 +3,9 @@
 Event                                         Automatic result
 --------------------------------------------  ------------------------------------------------------------------
 Loan Disbursement becomes Confirmed           Commission Calculation (slab's %, GST and TDS rates)
-Lender Sales Invoice raised (invoicing.py)    Commission Invoice linked to it; the commissions become Invoiced
+Lender Sales Invoice raised (invoicing.py)    Commission Invoice linked to it; the commissions become Invoiced;
+                                              franchise loans: Purchase Invoice (Draft) for the franchise's share,
+                                              30% Franchise Operated / 60% Franchise Owned (franchise_invoicing.py)
 1st of every month (scheduler)                Lender Payout Statement per lender and month for every commission no
                                               statement covers yet (last month, or a top-up for a month already
                                               reconciled), expected amount pre-filled
@@ -11,7 +13,9 @@ Payout statement Matched / Partially Matched  Franchise Settlement (Draft) for t
                                               a Debit Note (Draft) when the lender paid less than expected
 Loan Application Closed inside the slab's     Commission Clawback for each commission on the loan
 clawback window
-Commission Clawback created                   Credit Note (Draft) for the clawed-back amount
+Commission Clawback created                   Credit Note (Draft) for the clawed-back amount; franchise loans: the
+                                              franchise's share taken back (draft Purchase Invoice reduced, or Debit Note)
+                                              and deducted from its next Franchise Settlement
 
 Everything is created with ignore_permissions (the user who triggers it may not own commission records)
 and never blocks the triggering save: a failure is logged and shown as a message instead.
@@ -70,7 +74,12 @@ def create_commission(disbursement):
 # ---------------------------------------------------------------- 2. commission invoice for the lender Sales Invoice
 
 def on_sales_invoice_raised(app, invoice, lines):
-	return _safely(_("Commission Invoice"), create_commission_invoice, app, invoice, lines)
+	from dsa_loan.dsa_loan_portal.franchise_invoicing import create_purchase_invoice
+
+	ci = _safely(_("Commission Invoice"), create_commission_invoice, app, invoice, lines)
+	# franchise loans: the franchise's share as a Purchase Invoice (Draft), right after the Sales Invoice
+	_safely(_("Franchise Purchase Invoice"), create_purchase_invoice, app, invoice, lines)
+	return ci
 
 
 def create_commission_invoice(app, invoice, lines):
@@ -207,7 +216,13 @@ def clawback_on_closure(app):
 
 
 def on_clawback_created(clawback):
-	return _safely(_("Credit Note"), credit_note_for_clawback, clawback)
+	from dsa_loan.dsa_loan_portal.franchise_invoicing import recover_on_clawback, refresh_draft_settlements
+
+	note = _safely(_("Credit Note"), credit_note_for_clawback, clawback)
+	# franchise loans: take the franchise's share back (draft Purchase Invoice reduced, or a Debit Note) and off its payout
+	_safely(_("Franchise Debit Note"), recover_on_clawback, clawback)
+	_safely(_("Franchise Settlement"), refresh_draft_settlements, clawback)
+	return note
 
 
 def credit_note_for_clawback(clawback):

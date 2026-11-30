@@ -1,7 +1,7 @@
 {
  "actions": [],
  "allow_rename": 0,
- "creation": "2026-11-27 07:51:51.675994",
+ "creation": "2026-11-30 06:20:05.029603",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -53,6 +53,8 @@
   "sales_invoice",
   "invoice_status",
   "invoice_amount",
+  "purchase_invoice",
+  "purchase_invoice_amount",
   "column_break_5",
   "invoice_emailed_on",
   "invoice_email_recipients",
@@ -368,6 +370,21 @@
    "hidden": 1
   },
   {
+   "fieldname": "purchase_invoice",
+   "fieldtype": "Link",
+   "label": "Franchise Purchase Invoice",
+   "options": "Purchase Invoice",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "purchase_invoice_amount",
+   "fieldtype": "Currency",
+   "label": "Franchise Purchase Invoice Amount",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
    "fieldtype": "Column Break",
    "fieldname": "column_break_5"
   },
@@ -424,7 +441,7 @@
    "group": "Money"
   }
  ],
- "modified": "2026-11-27 07:51:51.675994",
+ "modified": "2026-11-30 06:20:05.029603",
  "modified_by": "Administrator",
  "module": "DSA Loan Portal",
  "name": "Loan Application",

@@ -152,7 +152,7 @@ def run_case(c, company, agent):
 		"lead_title": f"Home Loan - {c['customer']}", "lead_date": add_days(TODAY, -45), "customer_name": c["customer"],
 		"mobile_number": c["mobile"], "email": f"customer{c['mobile'][-3:]}@example.com", "city": "Pune",
 		"lead_source": "Walk-in", "loan_type": "Home Loan", "estimated_loan_amount": c["amount"],
-		"employment_type": "Salaried"})
+		"employment_type": "Salaried", "dsa_branch": c["branch"]})
 	cust = convert_to_customer(lead.name)
 	customer = frappe.get_doc("Loan Customer", cust)
 	customer.update({"pan": c["pan"], "date_of_birth": "1990-06-15", "gender": "Male" if c["mobile"] != "9000000102" else "Female",

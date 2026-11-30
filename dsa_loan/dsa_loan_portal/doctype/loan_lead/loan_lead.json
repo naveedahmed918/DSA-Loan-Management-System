@@ -1,7 +1,7 @@
 {
  "actions": [],
  "allow_rename": 0,
- "creation": "2026-11-27 07:51:51.675994",
+ "creation": "2026-11-28 15:02:50.907513",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -15,6 +15,7 @@
   "column_break_1",
   "lead_status",
   "next_follow_up_date",
+  "dsa_branch",
   "customer_consent",
   "section_break_1",
   "lead_source",
@@ -87,6 +88,15 @@
    "label": "Next Follow Up Date"
   },
   {
+   "fieldname": "dsa_branch",
+   "fieldtype": "Link",
+   "label": "DSA Branch",
+   "options": "DSA Branch",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "Branch that owns this lead. Filled by itself for branch users; limits who can see the lead."
+  },
+  {
    "fieldname": "customer_consent",
    "fieldtype": "Check",
    "label": "Customer Consent",
@@ -141,7 +151,7 @@
    "group": "Loan"
   }
  ],
- "modified": "2026-11-27 07:51:51.675994",
+ "modified": "2026-11-28 15:02:50.907513",
  "modified_by": "Administrator",
  "module": "DSA Loan Portal",
  "name": "Loan Lead",
